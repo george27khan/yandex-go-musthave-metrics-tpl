@@ -31,8 +31,8 @@ func Run() {
 	var repository s.MetricRepository
 	var db *postgres.DBStorage
 
-	if cfg.DSN != "" {
-		db, err = postgres.New(cfg.DSN)
+	if *cfg.DSN != "" {
+		db, err = postgres.New(*cfg.DSN)
 		if err != nil {
 			return
 		}
@@ -42,17 +42,18 @@ func Run() {
 		repository = memstorage.NewMemStorage()
 	}
 
-	fs, err := filestorage.NewFileStorage(repository, cfg.FileStoragePath, cfg.StoreInterval)
+	fs, err := filestorage.NewFileStorage(repository, *cfg.FileStoragePath, *cfg.StoreInterval, logger)
 	if err != nil {
 		logger.Error("Error creating file storage", "error", err.Error())
 		os.Exit(1)
 	}
-	service := s.NewMetricService(repository, fs, cfg.StoreInterval == 0)
+	service := s.NewMetricService(repository, fs, *cfg.StoreInterval == 0)
 	handler := h.NewMetricHandler(service, logger)
 	middlewareLogger := middleware.NewMiddleware(logger)
+	middlewareSign := middleware.NewMiddlewareSign(*cfg.KeySHA)
 	r := chi.NewRouter()
 	// добавление middleware
-	router := r.With(middlewareLogger.WithLogger, middleware.WithCompression)
+	router := r.With(middlewareLogger.WithLogger, middleware.WithCompression, middlewareSign.WithSign)
 
 	router.Post("/update/{type}/{name}/{value}", handler.Update)
 	router.Get("/value/{type}/{name}", handler.Get)
@@ -63,7 +64,7 @@ func Run() {
 	router.Get("/ping", handler.GetAll)
 
 	// загрузка данных с файла в репозиторий
-	if cfg.Restore {
+	if *cfg.Restore {
 		err = fs.Load(context.Background())
 		if err != nil {
 			logger.Error("Error loading metrics from file", "error", err.Error())
@@ -72,14 +73,14 @@ func Run() {
 
 	// запуск синхронизации файла с репозиторием
 	go func() {
-		err := fs.Run(context.Background())
+		err = fs.Run(context.Background())
 		if err != nil {
 			logger.Error("Error file storage", "error", err.Error())
 		}
 	}()
 
-	logger.Info("Listening on", slog.String("address", cfg.Host))
-	if err := http.ListenAndServe(cfg.Host, router); err != nil {
+	logger.Info("Listening on", slog.String("address", *cfg.Host))
+	if err = http.ListenAndServe(*cfg.Host, router); err != nil {
 		logger.Error("server error", "error", err.Error())
 	}
 }

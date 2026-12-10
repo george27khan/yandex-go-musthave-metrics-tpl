@@ -9,50 +9,49 @@ import (
 )
 
 type Config struct {
-	Host            string
-	StoreInterval   time.Duration
-	FileStoragePath string
-	Restore         bool
-	DSN             string
+	Host            *string
+	StoreInterval   *time.Duration
+	FileStoragePath *string
+	Restore         *bool
+	DSN             *string
+	KeySHA          *string
 }
 
-func LoadConfig() (*Config, error) {
-	cfg := &Config{}
-	addr := flag.String("a", "localhost:8080", "Address to listen server on")
-	storeInterval := flag.Duration("i", 15, "Interval to store metrics")
-	fileStoragePath := flag.String("f", "/tmp/metrics-db.json", "Path to file storage path")
-	restore := flag.Bool("r", true, "Restore metrics from a file")
-	DSN := flag.String("d", "", "Dns name to use") //postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable
+func LoadConfig() (Config, error) {
+	cfg := Config{}
+	cfg.Host = flag.String("a", "localhost:8080", "Address to listen server on")
+	cfg.StoreInterval = flag.Duration("i", 15, "Interval to store metrics")
+	cfg.FileStoragePath = flag.String("f", "/tmp/metrics-db.json", "Path to file storage path")
+	cfg.Restore = flag.Bool("r", true, "Restore metrics from a file")
+	cfg.DSN = flag.String("d", "postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable", "Dns name to use") //postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable
+	cfg.KeySHA = flag.String("k", "", "Key for SHA algorithm")
 	flag.Parse()
 
 	if val, ok := os.LookupEnv("ADDRESS"); ok {
-		*addr = val
+		*cfg.Host = val
 	}
 	if val, ok := os.LookupEnv("STORE_INTERVAL"); ok {
 		i, err := strconv.Atoi(val)
 		if err != nil {
-			return nil, fmt.Errorf("STORE_INTERVAL error: %w", err)
+			return Config{}, fmt.Errorf("STORE_INTERVAL error: %w", err)
 		}
-		*storeInterval = time.Duration(i)
+		*cfg.StoreInterval = time.Duration(i)
 	}
 	if val, ok := os.LookupEnv("FILE_STORAGE_PATH"); ok {
-		*fileStoragePath = val
+		*cfg.FileStoragePath = val
 	}
 	if val, ok := os.LookupEnv("RESTORE"); ok {
 		b, err := strconv.ParseBool(val)
 		if err != nil {
-			return nil, fmt.Errorf("RESTORE error: %w", err)
+			return Config{}, fmt.Errorf("RESTORE error: %w", err)
 		}
-		*restore = b
+		*cfg.Restore = b
 	}
 	if val, ok := os.LookupEnv("DATABASE_DSN"); ok {
-		*DSN = val
+		*cfg.DSN = val
 	}
-
-	cfg.Host = *addr
-	cfg.StoreInterval = *storeInterval * time.Second
-	cfg.FileStoragePath = *fileStoragePath
-	cfg.Restore = *restore
-	cfg.DSN = *DSN
+	if val, ok := os.LookupEnv("KEY"); ok {
+		*cfg.KeySHA = val
+	}
 	return cfg, nil
 }
