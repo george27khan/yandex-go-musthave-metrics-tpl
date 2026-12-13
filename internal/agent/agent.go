@@ -162,13 +162,13 @@ func sendArrayJSON(serverHost string, m []model.Metrics, secretKey string) error
 	urlReq := &url.URL{Scheme: "http", Host: serverHost, Path: "/updates/"}
 
 	var data []byte
-	if secretKey != "" {
-		err := errors.New("")
-		data, err = json.Marshal(m)
-		if err != nil {
-			return fmt.Errorf("could not marshal body, %w", err)
-		}
+	//if secretKey != "" {
+	err := errors.New("")
+	data, err = json.Marshal(m)
+	if err != nil {
+		return fmt.Errorf("could not marshal body, %w", err)
 	}
+	//}
 
 	// Сжимаем JSON.
 	body := &bytes.Buffer{}
@@ -201,7 +201,11 @@ func sendArrayJSON(serverHost string, m []model.Metrics, secretKey string) error
 		return fmt.Errorf("could not send request to server, %w", err)
 	}
 	defer resp.Body.Close()
-
+	for name, values := range resp.Header {
+		for _, value := range values {
+			fmt.Printf("%s: %s\n", name, value)
+		}
+	}
 	buff, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return fmt.Errorf("could not read response, %w", err)

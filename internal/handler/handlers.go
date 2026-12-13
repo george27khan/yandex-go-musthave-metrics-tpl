@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -172,6 +173,7 @@ func (h *MetricHandler) UpdateJSON(w http.ResponseWriter, r *http.Request) {
 	err = h.MetricService.Add(r.Context(), metric)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Printf("h.MetricService.Add", "error", err.Error())
 		h.logger.Error("h.MetricService.Add", "error", err.Error())
 		return
 	}
@@ -190,6 +192,7 @@ func (h *MetricHandler) UpdatesJSON(w http.ResponseWriter, r *http.Request) {
 	err = h.MetricService.AddList(r.Context(), metrics)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Printf("h.MetricService.AddList", "error", err.Error())
 		h.logger.Error("h.MetricService.AddList", "error", err.Error())
 
 		return
@@ -216,6 +219,7 @@ func (h *MetricHandler) GetJSON(w http.ResponseWriter, r *http.Request) {
 	err = json.NewEncoder(w).Encode(metric)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Printf("json.NewEncoder(w).Encode", "error", err.Error())
 		h.logger.Error("json.NewEncoder(w).Encode", "error", err.Error())
 		return
 	}

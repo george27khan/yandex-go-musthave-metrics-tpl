@@ -32,11 +32,10 @@ func (s *DBStorage) Ping(ctx context.Context) error {
 }
 
 func (s *DBStorage) Add(ctx context.Context, m model.Metrics) error {
-
 	res, err := s.db.ExecContext(
 		ctx,
 		`update metrics 
-				  set delta = $1,
+				  set delta = delta + $1,
 					  value = $2
 			    where name = $3`,
 		m.Delta, m.Value, m.ID)
