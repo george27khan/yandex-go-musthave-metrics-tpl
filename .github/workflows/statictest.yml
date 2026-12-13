@@ -1,4 +1,5 @@
-name: go vet test
+
+name: statictest
 
 on:
   pull_request:
@@ -10,24 +11,14 @@ jobs:
   statictest:
     runs-on: ubuntu-latest
     container: golang:1.26
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
-      - name: Download statictest binary
-        uses: robinraju/release-downloader@v1.8
-        with:
-          repository: Yandex-Practicum/go-autotests
-          #latest: true
-          tag: v0.13.8
-          fileName: statictest
-          out-file-path: .tools
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Setup autotest binary
+      - name: Install statictest
         run: |
-          chmod -R +x $GITHUB_WORKSPACE/.tools/statictest
-          mv $GITHUB_WORKSPACE/.tools/statictest /usr/local/bin/statictest
+          GOBIN=/usr/local/bin go install github.com/Yandex-Practicum/go-autotests/cmd/statictest@v0.13.8
 
       - name: Run statictest
         run: |
