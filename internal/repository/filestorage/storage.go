@@ -22,11 +22,12 @@ type FileStorage struct {
 	logger       *slog.Logger
 }
 
-func NewFileStorage(rep MemStorage, filePath string, syncInterval time.Duration) (*FileStorage, error) {
+func NewFileStorage(rep MemStorage, filePath string, syncInterval time.Duration, l *slog.Logger) (*FileStorage, error) {
 	return &FileStorage{
 		rep:          rep,
 		filePath:     filePath,
 		syncInterval: syncInterval,
+		logger:       l,
 	}, nil
 }
 

@@ -50,7 +50,10 @@ func (gw *GzipWriter) WriteHeader(statusCode int) {
 
 // Close закрывает gzip.Writer и досылает все данные из буфера.
 func (gw *GzipWriter) Close() error {
-	return gw.zw.Close()
+	if gw.compressed {
+		return gw.zw.Close()
+	}
+	return nil
 }
 
 // GzipReader структура переопределения Request для распаковки тела от сжатия
