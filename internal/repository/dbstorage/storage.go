@@ -1,4 +1,4 @@
-package postgres
+package dbstorage
 
 import (
 	"context"
@@ -27,12 +27,8 @@ func New(dsn string) (*DBStorage, error) {
 	return &DBStorage{db: db}, nil
 }
 
-func (s *DBStorage) Ping(ctx context.Context) error {
-	return s.db.PingContext(ctx)
-}
-
+// Add добавление метрики
 func (s *DBStorage) Add(ctx context.Context, m model.Metrics) error {
-
 	res, err := s.db.ExecContext(
 		ctx,
 		`update metrics 
@@ -60,6 +56,7 @@ func (s *DBStorage) Add(ctx context.Context, m model.Metrics) error {
 	return nil
 }
 
+// AddList добавление списка метрик
 func (s *DBStorage) AddList(ctx context.Context, metrics []model.Metrics) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -105,6 +102,7 @@ func (s *DBStorage) AddList(ctx context.Context, metrics []model.Metrics) error 
 	return tx.Commit()
 }
 
+// Get получение метрики
 func (s *DBStorage) Get(ctx context.Context, name string) (model.Metrics, error) {
 	row := s.db.QueryRowContext(ctx,
 		`select t.name, t.type, t.delta, t.value, t.hash 
@@ -116,6 +114,7 @@ func (s *DBStorage) Get(ctx context.Context, name string) (model.Metrics, error)
 	return m, nil
 }
 
+// GetAll получение всех метрик
 func (s *DBStorage) GetAll(ctx context.Context) ([]model.Metrics, error) {
 	var metrics []model.Metrics
 	rows, err := s.db.QueryContext(ctx,
@@ -148,6 +147,12 @@ func initDB(db *sql.DB) error {
 	return err
 }
 
+// Ping пинг бд
+func (s *DBStorage) Ping(ctx context.Context) error {
+	return s.db.PingContext(ctx)
+}
+
+// Close закрытие соединения с бд
 func (s *DBStorage) Close() error {
 	return s.db.Close()
 }

@@ -3,104 +3,153 @@ package agent
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"strconv"
+	"sync"
 	"time"
 	"yandex-go-musthave-metrics-tpl/internal/model"
 	"yandex-go-musthave-metrics-tpl/internal/service/agent"
 )
 
-type Config struct {
-	ServerHost     *string
-	ReportInterval *int
-	PoolInterval   *int
-	KeySHA         *string
+type Agent struct {
+	metrics         []model.Metrics // актуальные метрики
+	poolCnt         int64           // счетчик опроса метрик
+	poolTicker      *time.Ticker    // тикер опроса метрик
+	reportTicker    *time.Ticker    // тикер отправки метрик
+	mutex           *sync.Mutex
+	cfg             Config
+	maxRetries      int                   // число ретраев для отправки метрик
+	retriesInterval map[int]time.Duration // интервалы для ретраев
 }
 
-func Run() {
-	const maxRetries = 3
-	var (
-		metrics         []model.Metrics
-		poolCnt         int64 = 0
-		retriesInterval       = map[int]time.Duration{0: 1, 1: 3, 2: 5}
-	)
+func NewAgent() *Agent {
 	cfg := loadCfg()
+	return &Agent{
+		poolTicker:      time.NewTicker((time.Duration)(*cfg.PoolInterval) * time.Second),
+		reportTicker:    time.NewTicker((time.Duration)(*cfg.ReportInterval) * time.Second),
+		cfg:             cfg,
+		maxRetries:      3,
+		retriesInterval: map[int]time.Duration{0: 1, 1: 3, 2: 5},
+		mutex:           &sync.Mutex{},
+	}
+}
 
-	fmt.Println("Agent listening on", *cfg.ServerHost)
-	tPool := time.NewTicker((time.Duration)(*cfg.PoolInterval) * time.Second)
-	tSend := time.NewTicker((time.Duration)(*cfg.ReportInterval) * time.Second)
+func (a *Agent) Run(ctx context.Context) {
+	log.Println("Agent listening on", *a.cfg.ServerHost)
+	go a.getMetrics(ctx)
+	go a.sendMetrics(ctx)
+	select {
+	case <-ctx.Done():
+		return
+	}
+}
+
+// getMetrics запуск получения метрик в горутинах
+func (a *Agent) getMetrics(ctx context.Context) {
+	var metrics1, metrics2 []model.Metrics
+
+	res1 := a.getRuntimeMetrics(ctx)
+	res2 := a.getGopsMetrics(ctx)
 
 	for {
 		select {
-		case <-tPool.C:
-			metrics = agent.GetMetrics()
-			poolCnt++
-		case <-tSend.C:
-			metrics = append(metrics, model.Metrics{
-				ID:    "PollCount",
-				MType: model.Counter,
-				Delta: &poolCnt,
-				Value: nil,
-				Hash:  "",
-			})
-			for iter := range maxRetries {
-				err := sendArrayJSON(*cfg.ServerHost, metrics, *cfg.KeySHA)
+		case m, ok := <-res1:
+			if !ok {
+				return
+			}
+			metrics1 = m
+		case <-ctx.Done():
+			return
+
+		}
+
+		select {
+		case m, ok := <-res2:
+			if !ok {
+				return
+			}
+			metrics2 = m
+		case <-ctx.Done():
+			return
+
+		}
+		a.mutex.Lock()
+		a.metrics = append(a.metrics, metrics1...)
+		a.metrics = append(a.metrics, metrics2...)
+		a.poolCnt++
+		a.mutex.Unlock()
+	}
+}
+
+// getRuntimeMetrics получение runtime метрик
+func (a *Agent) getRuntimeMetrics(ctx context.Context) chan []model.Metrics {
+	output := make(chan []model.Metrics)
+	go func() {
+		t := time.NewTicker((time.Duration)(*a.cfg.PoolInterval) * time.Second)
+		defer t.Stop()
+		defer close(output)
+		for {
+			select {
+			case <-t.C:
+				output <- agent.GetRuntimeMetrics()
+				log.Println("getRuntimeMetrics")
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	return output
+}
+
+// getGopsMetrics получение gops метрик
+func (a *Agent) getGopsMetrics(ctx context.Context) chan []model.Metrics {
+	output := make(chan []model.Metrics)
+	go func() {
+		t := time.NewTicker((time.Duration)(*a.cfg.PoolInterval) * time.Second)
+		defer t.Stop()
+		defer close(output)
+		for {
+			select {
+			case <-t.C:
+				output <- agent.GetGopsMetrics()
+				log.Println("getGopsMetrics")
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	return output
+}
+
+// sendMetrics запуск отправки метрик
+func (a *Agent) sendMetrics(ctx context.Context) {
+	for {
+		select {
+		case <-a.reportTicker.C:
+			for iter := range a.maxRetries {
+				err := a.sendArrayJSON()
 				if err != nil {
 					log.Println("Error sending metrics to server:", err)
-					time.Sleep(retriesInterval[iter] * time.Second)
+					time.Sleep(a.retriesInterval[iter] * time.Second)
 					continue
 				}
 				break
 			}
-			poolCnt = 0
+		case <-ctx.Done():
+			return
 		}
-
 	}
-}
-
-func loadCfg() Config {
-	cfg := Config{}
-	cfg.ServerHost = flag.String("a", "localhost:8080", "Set the path to the metrics endpoint")
-	cfg.ReportInterval = flag.Int("r", 10, "Set report interval in seconds")
-	cfg.PoolInterval = flag.Int("p", 2, "Set pool interval in seconds")
-	cfg.KeySHA = flag.String("k", "", "Key for SHA algorithm")
-	flag.Parse()
-
-	if val, ok := os.LookupEnv("ADDRESS"); ok {
-		*cfg.ServerHost = val
-	}
-	if val, ok := os.LookupEnv("KEY"); ok {
-		*cfg.KeySHA = val
-	}
-	if val, ok := os.LookupEnv("REPORT_INTERVAL"); ok {
-		valInt, err := strconv.Atoi(val)
-		if err != nil {
-			log.Fatalf("Could not parse REPORT_INTERVAL environment variable, %v", err)
-			return Config{}
-		}
-		*cfg.ReportInterval = valInt
-	}
-	if val, ok := os.LookupEnv("POOL_INTERVAL"); ok {
-		valInt, err := strconv.Atoi(val)
-		if err != nil {
-			log.Fatalf("Could not parse POOL_INTERVAL environment variable, %v", err)
-			return Config{}
-		}
-		*cfg.PoolInterval = valInt
-	}
-	return cfg
-
 }
 
 // send первая реализация отправки метрик в url
@@ -156,19 +205,29 @@ func loadCfg() Config {
 //}
 
 // sendArrayJSON третья реализация отправки метрик в теле в виде json массива
-func sendArrayJSON(serverHost string, m []model.Metrics, secretKey string) error {
-
-	fmt.Println("Sending metrics to ", m)
-	urlReq := &url.URL{Scheme: "http", Host: serverHost, Path: "/updates/"}
-
+func (a *Agent) sendArrayJSON() error {
+	log.Println("Sending metrics...")
+	urlReq := &url.URL{Scheme: "http", Host: *a.cfg.ServerHost, Path: "/updates/"}
+	fmt.Println(a.metrics)
 	var data []byte
-	if secretKey != "" {
-		err := errors.New("")
-		data, err = json.Marshal(m)
-		if err != nil {
-			return fmt.Errorf("could not marshal body, %w", err)
-		}
+	//if *a.cfg.KeySHA != "" {
+	err := errors.New("")
+	a.mutex.Lock()
+	delta := a.poolCnt
+	a.poolCnt = 0
+	a.metrics = append(a.metrics, model.Metrics{
+		ID:    "PollCount",
+		MType: model.Counter,
+		Delta: &delta,
+		Value: nil,
+		Hash:  "",
+	})
+	a.mutex.Unlock()
+	data, err = json.Marshal(a.metrics)
+	if err != nil {
+		return fmt.Errorf("could not marshal body, %w", err)
 	}
+	//}
 
 	// Сжимаем JSON.
 	body := &bytes.Buffer{}
@@ -193,8 +252,8 @@ func sendArrayJSON(serverHost string, m []model.Metrics, secretKey string) error
 	}
 	req.Header.Set("Content-Encoding", "gzip")
 	req.Header.Set("Content-Type", "application/json")
-	if secretKey != "" {
-		req.Header.Set("HashSHA256", getSign(data, secretKey))
+	if *a.cfg.KeySHA != "" {
+		req.Header.Set("HashSHA256", getSign(data, *a.cfg.KeySHA))
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -211,6 +270,7 @@ func sendArrayJSON(serverHost string, m []model.Metrics, secretKey string) error
 	return nil
 }
 
+// getSign генерация подписи sha256 в формате hex
 func getSign(data []byte, secretKey string) string {
 	h := hmac.New(sha256.New, []byte(secretKey))
 	h.Write(data)

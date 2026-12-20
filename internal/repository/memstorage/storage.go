@@ -16,6 +16,7 @@ func NewMemStorage() *MemStorage {
 	return &MemStorage{data: make(map[string]model.Metrics)}
 }
 
+// Add добавление метрики
 func (s *MemStorage) Add(ctx context.Context, m model.Metrics) error {
 	s.m.Lock()
 	s.data[m.ID] = m
@@ -23,10 +24,12 @@ func (s *MemStorage) Add(ctx context.Context, m model.Metrics) error {
 	return nil
 }
 
+// AddList добавление списка метрик
 func (s *MemStorage) AddList(ctx context.Context, m []model.Metrics) error {
 	return nil
 }
 
+// GetAll получение всех метрик
 func (s *MemStorage) GetAll(ctx context.Context) ([]model.Metrics, error) {
 	if len(s.data) == 0 {
 		return []model.Metrics{}, errors.New("no metrics found")
@@ -41,6 +44,7 @@ func (s *MemStorage) GetAll(ctx context.Context) ([]model.Metrics, error) {
 	return result, nil
 }
 
+// Get получение метрики
 func (s *MemStorage) Get(ctx context.Context, name string) (model.Metrics, error) {
 	s.m.RLock()
 	metric, ok := s.data[name]
@@ -51,6 +55,7 @@ func (s *MemStorage) Get(ctx context.Context, name string) (model.Metrics, error
 	return metric, nil
 }
 
+// Ping пинг бд
 func (s *MemStorage) Ping(ctx context.Context) error {
 	return nil
 }

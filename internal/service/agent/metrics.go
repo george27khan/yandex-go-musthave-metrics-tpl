@@ -4,9 +4,13 @@ import (
 	"math/rand"
 	"runtime"
 	"yandex-go-musthave-metrics-tpl/internal/model"
+
+	"github.com/shirou/gopsutil/v4/cpu"
+	"github.com/shirou/gopsutil/v4/mem"
 )
 
-func GetMetrics() []model.Metrics {
+// GetRuntimeMetrics получение рантайм метрик
+func GetRuntimeMetrics() []model.Metrics {
 	var memStats runtime.MemStats
 	runtime.ReadMemStats(&memStats)
 	return []model.Metrics{
@@ -38,5 +42,16 @@ func GetMetrics() []model.Metrics {
 		{ID: "Sys", MType: model.Gauge, Value: new(float64(memStats.Sys))},
 		{ID: "TotalAlloc", MType: model.Gauge, Value: new(float64(memStats.TotalAlloc))},
 		{ID: "RandomValue", MType: model.Gauge, Value: new(rand.Float64())},
+	}
+}
+
+// GetGopsMetrics получение доп. метрик из gopsutil
+func GetGopsMetrics() []model.Metrics {
+	percent, _ := cpu.Percent(0, false)
+	v, _ := mem.VirtualMemory()
+	return []model.Metrics{
+		{ID: "TotalMemory", MType: model.Gauge, Value: new(float64(v.Total))},
+		{ID: "FreeMemory", MType: model.Gauge, Value: new(float64(v.Free))},
+		{ID: "CPUutilization1", MType: model.Gauge, Value: new(float64(percent[0]))},
 	}
 }

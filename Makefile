@@ -130,3 +130,13 @@ test-14: build
 		-database-dsn=postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable \
 		-file-storage-path=./metrics-db.json \
 		-key=testkey
+
+test-15: build
+	$(METRICS_TEST) -test.v -test.run='^TestIteration15$$' \
+		-binary-path=bin/server \
+		-source-path=. \
+		-agent-binary-path=bin/agent \
+		-server-port=8080 \
+		-database-dsn=postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable \
+		-file-storage-path=./metrics-db.json \
+		-key=testkey

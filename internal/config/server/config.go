@@ -17,13 +17,14 @@ type Config struct {
 	KeySHA          *string
 }
 
+// LoadConfig загрузка параметров сервера из флагов и env
 func LoadConfig() (Config, error) {
 	cfg := Config{}
 	cfg.Host = flag.String("a", "localhost:8080", "Address to listen server on")
 	cfg.StoreInterval = flag.Duration("i", 15, "Interval to store metrics")
 	cfg.FileStoragePath = flag.String("f", "/tmp/metrics-db.json", "Path to file storage path")
 	cfg.Restore = flag.Bool("r", true, "Restore metrics from a file")
-	cfg.DSN = flag.String("d", "postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable", "Dns name to use") //postgres://postgres:postgres@127.0.0.1:5432/metrics?sslmode=disable
+	cfg.DSN = flag.String("d", "dbstorage://dbstorage:dbstorage@127.0.0.1:5432/metrics?sslmode=disable", "Dns name to use") //dbstorage://dbstorage:dbstorage@127.0.0.1:5432/metrics?sslmode=disable
 	cfg.KeySHA = flag.String("k", "", "Key for SHA algorithm")
 	flag.Parse()
 

@@ -23,9 +23,9 @@ jobs:
 
     services:
       postgres:
-        image: postgres
+        image: dbstorage
         env:
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_PASSWORD: dbstorage
           POSTGRES_DB: praktikum
         options: >-
           --health-cmd pg_isready

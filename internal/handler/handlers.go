@@ -17,7 +17,7 @@ type MetricService interface {
 	AddList(ctx context.Context, mList []model.Metrics) error
 	GetAll(ctx context.Context) ([]model.Metrics, error)
 	GetMetric(ctx context.Context, metric model.Metrics) (model.Metrics, error)
-	PingRepository(ctx context.Context) error
+	Ping(ctx context.Context) error
 }
 
 type MetricHandler struct {
@@ -222,7 +222,7 @@ func (h *MetricHandler) GetJSON(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *MetricHandler) Ping(w http.ResponseWriter, r *http.Request) {
-	if ok := h.MetricService.PingRepository(r.Context()); ok != nil {
+	if ok := h.MetricService.Ping(r.Context()); ok != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		h.logger.Error("PingRepository")
 		return

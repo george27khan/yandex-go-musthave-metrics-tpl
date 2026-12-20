@@ -8,14 +8,15 @@ import (
 	config "yandex-go-musthave-metrics-tpl/internal/config/server"
 	h "yandex-go-musthave-metrics-tpl/internal/handler"
 	"yandex-go-musthave-metrics-tpl/internal/handler/middleware"
+	"yandex-go-musthave-metrics-tpl/internal/repository/dbstorage"
 	"yandex-go-musthave-metrics-tpl/internal/repository/filestorage"
 	"yandex-go-musthave-metrics-tpl/internal/repository/memstorage"
-	"yandex-go-musthave-metrics-tpl/internal/repository/postgres"
 	s "yandex-go-musthave-metrics-tpl/internal/service/server"
 
 	"github.com/go-chi/chi/v5"
 )
 
+// Run запуск сервера
 func Run() {
 	logger := slog.New(
 		slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
@@ -29,10 +30,10 @@ func Run() {
 	}
 
 	var repository s.MetricRepository
-	var db *postgres.DBStorage
+	var db *dbstorage.DBStorage
 
 	if *cfg.DSN != "" {
-		db, err = postgres.New(*cfg.DSN)
+		db, err = dbstorage.New(*cfg.DSN)
 		if err != nil {
 			return
 		}

@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"yandex-go-musthave-metrics-tpl/internal/model"
-	storage "yandex-go-musthave-metrics-tpl/internal/repository/postgres"
+	storage "yandex-go-musthave-metrics-tpl/internal/repository/dbstorage"
 )
 
 // var _ MetricRepository = (*storage.MemStorage)(nil)
@@ -37,6 +37,7 @@ func NewMetricService(mr MetricRepository, mf MetricFile, snc bool) *MetricServi
 	}
 }
 
+// Add добавление метрики
 func (s *MetricService) Add(ctx context.Context, m model.Metrics) error {
 	if m.MType == model.Counter {
 		oldMetric, err := s.repository.Get(ctx, m.ID)
@@ -53,6 +54,7 @@ func (s *MetricService) Add(ctx context.Context, m model.Metrics) error {
 	return nil
 }
 
+// AddList добавление списка метрик
 func (s *MetricService) AddList(ctx context.Context, metrics []model.Metrics) error {
 	if err := s.repository.AddList(ctx, metrics); err != nil {
 		return err
@@ -60,6 +62,7 @@ func (s *MetricService) AddList(ctx context.Context, metrics []model.Metrics) er
 	return nil
 }
 
+// GetAll получение всех метрик
 func (s *MetricService) GetAll(ctx context.Context) ([]model.Metrics, error) {
 	metrics, err := s.repository.GetAll(ctx)
 	if err != nil {
@@ -68,6 +71,7 @@ func (s *MetricService) GetAll(ctx context.Context) ([]model.Metrics, error) {
 	return metrics, nil
 }
 
+// GetMetric получение метрики
 func (s *MetricService) GetMetric(ctx context.Context, metric model.Metrics) (model.Metrics, error) {
 	metric, err := s.repository.Get(ctx, metric.ID)
 	if err != nil {
@@ -76,6 +80,7 @@ func (s *MetricService) GetMetric(ctx context.Context, metric model.Metrics) (mo
 	return metric, nil
 }
 
-func (s *MetricService) PingRepository(ctx context.Context) error {
+// Ping заглушка для интерфейса
+func (s *MetricService) Ping(ctx context.Context) error {
 	return s.repository.Ping(ctx)
 }
